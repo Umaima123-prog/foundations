@@ -1,0 +1,183 @@
+
+EXERCISE 1 — PRODUCTS
+
+1. PostgreSQL Version
+psql (PostgreSQL) 18.7
+
+2. Database Connection
+\conninfo
+output:
+Connection Details:
+         Connection Information                                                
+      Parameter       |       Value        
+----------------------+--------------------
+ Database             | warehouse_training
+ Client User          | postgres
+ Host                 | localhost
+ Host Address         | ::1
+ Server Port          | 5433
+ Options              | 
+ Protocol Version     | 3.0
+ Password Used        | true
+ GSSAPI Authenticated | false
+ Backend PID          | 12672
+ SSL Connection       | false
+ Superuser            | on
+ Hot Standby          | off
+(13 rows)
+                                                                                
+                                                                                
+
+
+
+3. Products Table
+CREATE TABLE products (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    sku VARCHAR(30) UNIQUE NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    unit_price NUMERIC(10, 2) NOT NULL
+        CHECK (unit_price >= 0),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+\d products
+
+   Column   |           Type           | Collation | Nullable |           Default            
+------------+--------------------------+-----------+----------+------------------------------
+ id         | integer                  |           | not null | generated always as identity
+ sku        | text                     |           | not null | 
+ name       | text                     |           | not null |                 
+ unit_price | numeric(10,2)            |           | not null |                 
+ created_at | timestamp with time zone |           | not null | now()           
+Indexes:                                                                        
+    "products_pkey" PRIMARY KEY, btree (id)                                     
+    "products_sku_key" UNIQUE CONSTRAINT, btree (sku)                           
+Check constraints:                                                              
+    "products_unit_price_check" CHECK (unit_price >= 0::numeric)                
+Referenced by:                                                                  
+    TABLE "inventory" CONSTRAINT "inventory_product_id_fkey" FOREIGN KEY (product_id) REFERENCES products(id)                                                    
+                                                                                
+                                                                                
+warehouse_training=# SELECT * FROM products;
+ id |   sku   |       name       | unit_price |          created_at             
+----+---------+------------------+------------+-------------------------------
+  1 | SKU-001 | Pallet Jack      |     450.00 | 2026-11-30 15:10:24.761506+05
+  2 | SKU-002 | Barcode Scanner  |     120.50 | 2026-11-30 15:10:24.761506+05
+  3 | SKU-003 | Shelf Bracket    |      15.99 | 2026-11-30 15:10:24.761506+05
+  5 | SKU-005 | Forklift Battery |     980.00 | 2026-11-30 15:10:24.761506+05
+  6 | SKU-006 | Safety Vest      |      12.75 | 2026-11-30 15:10:24.761506+05
+  7 | SKU-007 | Label Printer    |     210.00 | 2026-11-30 15:10:24.761506+05
+  4 | SKU-004 | Packing Tape     |       7.00 | 2026-11-30 15:10:24.761506+05   
+(7 rows)                                                                        
+                                                                                
+                                                                                
+warehouse_training=# 
+warehouse_training=# INSERT INTO products (sku, name, unit_price)
+warehouse_training-# VALUES
+warehouse_training-#     ('SKU-008', 'Storage Rack', 350.00),
+warehouse_training-#     ('SKU-009', 'Packing Tape', 8.50)
+warehouse_training-# RETURNING *;
+ id |   sku   |     name     | unit_price |          created_at                 
+----+---------+--------------+------------+-------------------------------
+ 12 | SKU-008 | Storage Rack |     350.00 | 2026-12-01 18:52:17.926983+05
+ 13 | SKU-009 | Packing Tape |       8.50 | 2026-12-01 18:52:17.926983+05
+(2 rows)
+
+
+INSERT 0 2
+warehouse_training=# SELECT * FROM products ORDER BY id;
+ id |   sku   |       name       | unit_price |          created_at             
+----+---------+------------------+------------+-------------------------------
+  1 | SKU-001 | Pallet Jack      |     450.00 | 2026-11-30 15:10:24.761506+05
+  2 | SKU-002 | Barcode Scanner  |     120.50 | 2026-11-30 15:10:24.761506+05
+  3 | SKU-003 | Shelf Bracket    |      15.99 | 2026-11-30 15:10:24.761506+05
+  4 | SKU-004 | Packing Tape     |       7.00 | 2026-11-30 15:10:24.761506+05
+  5 | SKU-005 | Forklift Battery |     980.00 | 2026-11-30 15:10:24.761506+05
+  6 | SKU-006 | Safety Vest      |      12.75 | 2026-11-30 15:10:24.761506+05
+  7 | SKU-007 | Label Printer    |     210.00 | 2026-11-30 15:10:24.761506+05   
+ 12 | SKU-008 | Storage Rack     |     350.00 | 2026-12-01 18:52:17.926983+05   
+ 13 | SKU-009 | Packing Tape     |       8.50 | 2026-12-01 18:52:17.926983+05   
+(9 rows)                                                                        
+                                                                                
+                                                                                
+warehouse_training=# SELECT COUNT(*) FROM products;
+ count                                                                          
+-------
+     9
+(1 row)
+
+
+
+B. Find Product by SKU
+[Paste actual output]
+
+C. Filter Products by Price
+[Paste actual output]
+
+D. Three Most Expensive Products
+[Paste actual output]
+
+6. Update Product
+UPDATE products
+SET unit_price = 475.00
+WHERE sku = 'SKU-001'
+RETURNING *;
+Output:
+id |   sku   |    name     | unit_price |          created_at                  
+----+---------+-------------+------------+-------------------------------
+  1 | SKU-001 | Pallet Jack |     475.00 | 2026-11-30 15:10:24.761506+05
+(1 row)
+
+7. Delete Product
+DELETE FROM products
+WHERE sku = 'SKU-009'
+RETURNING *;
+
+output:
+ id |   sku   |     name     | unit_price |          created_at                 
+----+---------+--------------+------------+-------------------------------
+ 13 | SKU-009 | Packing Tape |       8.50 | 2026-12-01 18:52:17.926983+05
+(1 row)
+
+
+DELETE 1
+
+8. Constraint Checks
+SELECT * FROM products ORDER BY id;
+
+ 13 | SKU-009 | Packing Tape |       8.50 | 2026-12-01 18:52:17.926983+05
+(1 row)
+
+
+DELETE 1
+warehouse_training=# SELECT * FROM products ORDER BY id;
+ id |   sku   |       name       | unit_price |          created_at             
+----+---------+------------------+------------+-------------------------------
+  1 | SKU-001 | Pallet Jack      |     475.00 | 2026-11-30 15:10:24.761506+05
+  2 | SKU-002 | Barcode Scanner  |     120.50 | 2026-11-30 15:10:24.761506+05
+  3 | SKU-003 | Shelf Bracket    |      15.99 | 2026-11-30 15:10:24.761506+05
+  4 | SKU-004 | Packing Tape     |       7.00 | 2026-11-30 15:10:24.761506+05
+  5 | SKU-005 | Forklift Battery |     980.00 | 2026-11-30 15:10:24.761506+05
+  6 | SKU-006 | Safety Vest      |      12.75 | 2026-11-30 15:10:24.761506+05
+  7 | SKU-007 | Label Printer    |     210.00 | 2026-11-30 15:10:24.761506+05   
+ 12 | SKU-008 | Storage Rack     |     350.00 | 2026-12-01 18:52:17.926983+05   
+(8 rows)                                                                        
+        
+A. Duplicate SKU
+INSERT INTO products (sku, name, unit_price)
+VALUES ('SKU-001', 'Duplicate Product', 200.00);
+output:
+ERROR:  duplicate key value violates unique constraint "products_sku_key"
+DETAIL:  Key (sku)=(SKU-001) already exists.
+
+B. Missing Name
+INSERT INTO products (sku, name, unit_price)
+VALUES ('SKU-010', NULL, 100.00);
+output:
+ERROR:  null value in column "name" of relation "products" violates not-null constraint
+DETAIL:  Failing row contains (15, SKU-010, null, 100.00, 2026-12-01 19:03:04.225032+05).
+C. Negative Price
+INSERT INTO products (sku, name, unit_price)
+VALUES ('SKU-011', 'Invalid Product', -50.00);
+output:
+ERROR:  new row for relation "products" violates check constraint "products_unit_price_check"
+DETAIL:  Failing row contains (16, SKU-011, Invalid Product, -50.00, 2026-12-01 19:03:46.224691+05).

@@ -1,0 +1,211 @@
+
+EXERCISE 2 — RELATIONAL SCHEMA AND CONSTRAINTS
+
+1. Table Structure and Migrations
+ 
+ list of tables
+ command:
+ \dt
+ output:
+                 List of tables                                                  
+ Schema |       Name        | Type  |  Owner   
+--------+-------------------+-------+----------
+ public | inventory         | table | postgres
+ public | products          | table | postgres
+ public | reservation_lines | table | postgres
+ public | reservations      | table | postgres
+ public | warehouses        | table | postgres
+-- More  -- 
+
+list of warehouse_id                        Table "public.warehouses"                               
+  Column  |  Type   | Collation | Nullable |           Default            
+----------+---------+-----------+----------+------------------------------
+ id       | integer |           | not null | generated always as identity
+ name     | text    |           | not null | 
+ location | text    |           |          | 
+Indexes:
+    "warehouses_pkey" PRIMARY KEY, btree (id)
+    "warehouses_name_key" UNIQUE CONSTRAINT, btree (name)                       
+Referenced by:                                                                  
+    TABLE "inventory" CONSTRAINT "inventory_warehouse_id_fkey" FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)                                              
+    TABLE "reservations" CONSTRAINT "reservations_warehouse_id_fkey" FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)                                        
+                                
+
+                                                                  Table "public.inventory"                    
+    Column    |  Type   | Collation | Nullable |                     Default                     
+--------------+---------+-----------+----------+-------------------------------------------------
+ warehouse_id | integer |           | not null | 
+ product_id   | integer |           | not null | 
+ on_hand      | integer |           | not null | 0
+ reserved     | integer |           | not null | 0                              
+ available    | integer |           |          | generated always as (on_hand - reserved) stored                                                                 
+Indexes:                                                                        
+    "inventory_pkey" PRIMARY KEY, btree (warehouse_id, product_id)              
+Check constraints:                                                              
+    "inventory_on_hand_check" CHECK (on_hand >= 0)                              
+    "inventory_reserved_check" CHECK (reserved >= 0)                            
+    "reserved_within_on_hand" CHECK (reserved <= on_hand)                       
+Foreign-key constraints:                                                        
+    "inventory_product_id_fkey" FOREIGN KEY (product_id) REFERENCES products(id)
+    "inventory_warehouse_id_fkey" FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)                                                                           
+Referenced by:                                                                  
+    TABLE "reservation_lines" CONSTRAINT "reservation_lines_warehouse_id_product_id_fkey" FOREIGN KEY (warehouse_id, product_id) REFERENCES inventory(warehouse_id, product_id)                                                                   
+
+Seed DATA:
+SELECT * FROM warehouses;
+
+ id |      name       | location                                                
+----+-----------------+-----------
+  1 | Lahore Main     | Lahore
+  2 | Karachi Hub     | Karachi
+  3 | Islamabad Depot | Islamabad
+ 10 | P-Lahore        | perf
+ 11 | P-Karachi       | perf
+ 12 | P-Islamabad     | perf
+ 13 | P-Multan        | perf                                                    
+ 14 | P-Peshawar      | perf                                                    
+(8 rows)      
+
+3. Inventory JOIN Query
+SELECT * FROM inventory
+ORDER BY warehouse_id, product_id;
+
+
+ warehouse_id | product_id | on_hand | reserved | available                     
+--------------+------------+---------+----------+-----------
+            1 |          1 |      50 |       49 |         1
+            1 |          2 |      30 |       20 |        10
+            1 |          3 |       0 |        0 |         0
+            1 |          4 |     200 |       40 |       160
+            2 |          1 |      20 |       20 |         0
+            2 |          2 |      15 |        0 |        15
+            2 |          5 |       8 |        8 |         0                     
+           10 |          1 | 1000000 |      471 |    999529                     
+           10 |          2 | 1000000 |      434 |    999566                     
+           10 |          3 | 1000000 |      468 |    999532                     
+           10 |          4 | 1000000 |      485 |    999515                     
+           10 |          5 | 1000000 |      412 |    999588                     
+           10 |          6 | 1000000 |      494 |    999506                     
+           10 |          7 | 1000002 |      521 |    999481                     
+           11 |          1 | 1000000 |      483 |    999517                     
+           11 |          2 | 1000000 |      434 |    999566                     
+           11 |          3 | 1000000 |      453 |    999547                     
+           11 |          4 | 1000000 |      388 |    999612                     
+           11 |          5 | 1000000 |      391 |    999609                     
+           11 |          6 | 1000000 |      484 |    999516                     
+           11 |          7 | 1000000 |      480 |    999520                     
+           12 |          1 | 1000000 |      455 |    999545                     
+           12 |          2 | 1000000 |      465 |    999535                     
+           12 |          3 | 1000000 |      505 |    999495                     
+           12 |          4 | 1000000 |      481 |    999519                     
+           12 |          5 | 1000000 |      458 |    999542                     
+           12 |          6 | 1000000 |      475 |    999525                     
+           12 |          7 | 1000000 |      478 |    999522                     
+           13 |          1 | 1000000 |      396 |    999604                     
+           13 |          2 | 1000000 |      457 |    999543                     
+           13 |          3 | 1000000 |      435 |    999565                     
+           13 |          4 | 1000000 |      428 |    999572                     
+           13 |          5 | 1000000 |      496 |    999504                     
+           13 |          6 | 1000000 |      477 |    999523                     
+           13 |          7 | 1000000 |      394 |    999606                     
+           14 |          1 | 1000000 |      465 |    999535                     
+           14 |          2 | 1000000 |      429 |    999571                     
+           14 |          3 | 1000000 |      405 |    999595                     
+           14 |          4 | 1000000 |      368 |    999632                     
+           14 |          5 | 1000000 |      458 |    999542                     
+           14 |          6 | 1000000 |      395 |    999605                     
+           14 |          7 | 1000000 |      376 |    999624                     
+(42 rows) 
+
+SELECT
+    w.name AS warehouse,
+    p.sku,
+    i.on_hand,
+    i.reserved,
+    (i.on_hand - i.reserved) AS available
+FROM inventory i
+JOIN warehouses w ON i.warehouse_id = w.id
+JOIN products p ON i.product_id = p.id
+ORDER BY w.name, p.sku;
+
+-------------+---------+---------+----------+-----------
+ Karachi Hub | SKU-001 |      20 |       20 |         0
+ Karachi Hub | SKU-002 |      15 |        0 |        15
+ Karachi Hub | SKU-005 |       8 |        8 |         0
+ Lahore Main | SKU-001 |      50 |       49 |         1
+ Lahore Main | SKU-002 |      30 |       20 |        10
+ Lahore Main | SKU-003 |       0 |        0 |         0
+ Lahore Main | SKU-004 |     200 |       40 |       160                         
+ P-Islamabad | SKU-001 | 1000000 |      455 |    999545                         
+ P-Islamabad | SKU-002 | 1000000 |      465 |    999535                         
+ P-Islamabad | SKU-003 | 1000000 |      505 |    999495                         
+ P-Islamabad | SKU-004 | 1000000 |      481 |    999519                         
+ P-Islamabad | SKU-005 | 1000000 |      458 |    999542                         
+ P-Islamabad | SKU-006 | 1000000 |      475 |    999525                         
+ P-Islamabad | SKU-007 | 1000000 |      478 |    999522                         
+ P-Karachi   | SKU-001 | 1000000 |      483 |    999517                         
+ P-Karachi   | SKU-002 | 1000000 |      434 |    999566                         
+ P-Karachi   | SKU-003 | 1000000 |      453 |    999547                         
+ P-Karachi   | SKU-004 | 1000000 |      388 |    999612                         
+ P-Karachi   | SKU-005 | 1000000 |      391 |    999609                         
+ P-Karachi   | SKU-006 | 1000000 |      484 |    999516                         
+ P-Karachi   | SKU-007 | 1000000 |      480 |    999520                         
+ P-Lahore    | SKU-001 | 1000000 |      471 |    999529                         
+ P-Lahore    | SKU-002 | 1000000 |      434 |    999566                         
+ P-Lahore    | SKU-003 | 1000000 |      468 |    999532                         
+ P-Lahore    | SKU-004 | 1000000 |      485 |    999515                         
+ P-Lahore    | SKU-005 | 1000000 |      412 |    999588                         
+ P-Lahore    | SKU-006 | 1000000 |      494 |    999506                         
+ P-Lahore    | SKU-007 | 1000002 |      521 |    999481                         
+ P-Multan    | SKU-001 | 1000000 |      396 |    999604                         
+ P-Multan    | SKU-002 | 1000000 |      457 |    999543                         
+ P-Multan    | SKU-003 | 1000000 |      435 |    999565                         
+ P-Multan    | SKU-004 | 1000000 |      428 |    999572                         
+ P-Multan    | SKU-005 | 1000000 |      496 |    999504                         
+ P-Multan    | SKU-006 | 1000000 |      477 |    999523                         
+ P-Multan    | SKU-007 | 1000000 |      394 |    999606                         
+ P-Peshawar  | SKU-001 | 1000000 |      465 |    999535                         
+ P-Peshawar  | SKU-002 | 1000000 |      429 |    999571                         
+ P-Peshawar  | SKU-003 | 1000000 |      405 |    999595                         
+ P-Peshawar  | SKU-004 | 1000000 |      368 |    999632                         
+ P-Peshawar  | SKU-005 | 1000000 |      458 |    999542                         
+ P-Peshawar  | SKU-006 | 1000000 |      395 |    999605                         
+ P-Peshawar  | SKU-007 | 1000000 |      376 |    999624                         
+(42 rows) 
+4. Products Without Inventory
+SELECT
+    p.id,
+    p.sku,
+    p.name
+FROM products p
+LEFT JOIN inventory i ON p.id = i.product_id
+WHERE i.product_id IS NULL
+ORDER BY p.id;
+
+ id |   sku   |     name                                                        
+----+---------+--------------
+ 12 | SKU-008 | Storage Rack
+(1 row)
+
+
+5. Constraint Tests
+   A. Invalid Warehouse Reference
+   INSERT INTO inventory (warehouse_id, product_id, on_hand, reserved)
+VALUES (99999, 1, 10, 0);
+
+output:
+ERROR:  insert or update on table "inventory" violates foreign key constraint "inventory_warehouse_id_fkey"
+DETAIL:  Key (warehouse_id)=(99999) is not present in table "warehouses".
+   B. Duplicate Inventory Row
+   INSERT INTO inventory (warehouse_id, product_id, on_hand, reserved)
+VALUES (10, 7, 10, 0);
+Output
+ERROR:  duplicate key value violates unique constraint "inventory_pkey"
+DETAIL:  Key (warehouse_id, product_id)=(10, 7) already exists
+   C. Reserved Greater Than On-hand
+   UPDATE inventory
+SET reserved = on_hand + 1
+WHERE warehouse_id = 10 AND product_id = 7;
+output:::
+
+ERROR:  new row for relation "inventory" violates check constraint "reserved_within_on_hand"

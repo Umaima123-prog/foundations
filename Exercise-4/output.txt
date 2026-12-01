@@ -1,0 +1,193 @@
+
+1. ROLLBACK TEST
+
+-- ROLLBACK TEST
+
+BEGIN;
+
+UPDATE inventory
+SET on_hand = on_hand + 5
+WHERE warehouse_id = 10 AND product_id = 7
+RETURNING *;
+
+UPDATE inventory
+SET on_hand = on_hand + 10
+WHERE warehouse_id = 11 AND product_id = 1
+RETURNING *;
+
+-- Check changes before rollback
+SELECT * FROM inventory
+WHERE (warehouse_id = 10 AND product_id = 7)
+   OR (warehouse_id = 11 AND product_id = 1);
+
+ROLLBACK;
+
+-- Verify original values restored
+SELECT * FROM inventory
+WHERE (warehouse_id = 10 AND product_id = 7)
+   OR (warehouse_id = 11 AND product_id = 1);
+
+
+Terminal Output:
+BEGIN
+ warehouse_id | product_id | on_hand | reserved | available                     
+--------------+------------+---------+----------+-----------
+           10 |          7 | 1000005 |      521 |    999484
+(1 row)
+
+
+UPDATE 1
+ warehouse_id | product_id | on_hand | reserved | available                     
+--------------+------------+---------+----------+-----------
+           11 |          1 | 1000010 |      483 |    999527
+(1 row)
+
+
+UPDATE 1
+ warehouse_id | product_id | on_hand | reserved | available                     
+--------------+------------+---------+----------+-----------
+           10 |          7 | 1000005 |      521 |    999484
+           11 |          1 | 1000010 |      483 |    999527
+(2 rows)
+
+
+ROLLBACK
+ warehouse_id | product_id | on_hand | reserved | available                     
+--------------+------------+---------+----------+-----------
+           10 |          7 | 1000000 |      521 |    999479
+           11 |          1 | 1000000 |      483 |    999517
+(2 rows)
+
+
+warehouse_training=# BEGIN;
+BEGIN
+warehouse_training=*# 
+warehouse_training=*# UPDATE inventory
+warehouse_training-*# SET on_hand = on_hand + 2
+warehouse_training-*# WHERE warehouse_id = 10 AND product_id = 7
+warehouse_training-*# RETURNING *;
+ warehouse_id | product_id | on_hand | reserved | available                     
+--------------+------------+---------+----------+-----------
+           10 |          7 | 1000002 |      521 |    999481
+(1 row)
+
+
+UPDATE 1
+
+
+
+Result:
+Both inventory updates were rolled back.
+No changes remained in the database.
+
+
+========================================
+2. COMMIT TEST
+========================================
+
+SQL Commands:
+BEGIN;
+
+UPDATE inventory
+SET on_hand = on_hand + 2
+WHERE warehouse_id = 10 AND product_id = 7
+RETURNING *;
+
+COMMIT;
+
+SELECT * FROM inventory
+WHERE warehouse_id = 10 AND product_id = 7;
+
+warehouse_training=*# COMMIT;
+COMMIT
+warehouse_training=# 
+warehouse_training=# SELECT * FROM inventory
+warehouse_training-# WHERE warehouse_id = 10 AND product_id = 7;
+ warehouse_id | product_id | on_hand | reserved | available                     
+--------------+------------+---------+----------+-----------
+           10 |          7 | 1000002 |      521 |    999481
+(1 row)
+
+
+Result:
+The valid inventory update was committed
+successfully and persisted in the database.
+
+
+========================================
+3. TWO-SESSION LOCK DEMONSTRATION
+========================================
+
+SESSION A — LOCKING THE ROW
+
+Connection:
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -p 5433 -U postgres -d warehouse_training
+
+SQL Commands:
+BEGIN;
+
+SELECT *
+FROM inventory
+WHERE warehouse_id = 10 AND product_id = 7
+FOR UPDATE;
+
+Terminal Output:
+ warehouse_id | product_id | on_hand | reserved | available                     
+--------------+------------+---------+----------+-----------
+           10 |          7 | 1000002 |      521 |    999481
+
+
+
+SESSION B — ATTEMPTING TO UPDATE
+
+Connection:
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -p 5433 -U postgres -d warehouse_training
+
+SQL Commands:
+SET lock_timeout = '30s';
+BEGIN;
+UPDATE inventory
+SET on_hand = on_hand + 1
+WHERE warehouse_id = 10 AND product_id = 7
+RETURNING *;
+
+
+Observation: Session B waited while
+Session A held the lock
+
+SESSION A — RELEASING THE LOCK
+
+SQL Command:
+COMMIT;
+
+Terminal Output:
+COMMIT
+
+
+----------------------------------------
+
+SESSION B — FINAL RESULT
+
+--------------+------------+---------+----------+-----------
+           10 |          7 | 1000003 |      521 |    999482
+(1 row)
+
+
+
+WHY OVERSELLING CAN HAPPEN??
+
+
+If two transactions read the available stock
+at the same time and update it separately
+without proper locking, both may assume that
+enough stock is available.
+
+This can result in overselling.
+
+Using database transactions and SELECT FOR
+UPDATE locks the selected inventory row.
+Other transactions attempting to update the
+same row must wait until the first transaction
+commits or rolls back.
+
+This helps maintain inventory consistency.
